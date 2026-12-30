@@ -1,0 +1,28 @@
+services:
+  db: 
+
+    image: postgres:16-alpine
+    environment:
+       POSTGRES_USER: claimtrack
+       POSTGRES_PASSWORD: localdev
+       POSTGRES_DB: claimtrack
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U claimtrack -d claimtrack"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+  app:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql+psycopg://claimtrack:localdev@db:5432/claimtrack
+    depends_on:
+      db:
+        condition: service_healthy
+
+
+volumes:
+  db-data: 

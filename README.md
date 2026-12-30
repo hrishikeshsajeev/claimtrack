@@ -2,7 +2,7 @@
 
 A small insurance claims tracker, built to practise containerising, deploying and running an application.
 
-**Stack:** Python, FastAPI, SQLAlchemy, plain HTML and JavaScript.
+**Stack:** Python, FastAPI, SQLAlchemy, PostgreSQL, Docker, plain HTML and JavaScript.
 
 ## Run locally
 
@@ -15,7 +15,15 @@ python -m uvicorn app.main:app --reload
 
 Open http://localhost:8000. Interactive API docs are at http://localhost:8000/docs.
 
-## Run in Docker
+## Run with Docker Compose
+
+```bash
+docker compose up -d --build
+```
+
+Starts the app and a PostgreSQL database. Claims are kept in a named volume, so they survive `docker compose down`. The password in `compose.yaml` is for local use only.
+
+## Run the container on its own
 
 ```bash
 docker build -t claimtrack:local .
