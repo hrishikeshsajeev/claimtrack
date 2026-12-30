@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ClaimTrack</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 960px; margin: 2rem auto; padding: 0 1rem; color: #222; }
+    form { display: grid; gap: 0.75rem; max-width: 420px; margin-bottom: 2rem; }
+    label { display: grid; gap: 0.25rem; }
+    input, textarea, select, button { font: inherit; padding: 0.4rem; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 0.5rem; border-bottom: 1px solid #ccc; overflow-wrap: anywhere; }
+    #message { color: #b00020; }
+  </style>
+</head>
+<body>
+  <h1>ClaimTrack</h1>
+
+  <h2>New claim</h2>
+  <form id="claim-form">
+    <label>Policy number <input name="policy_number" maxlength="50" required></label>
+    <label>Claimant name <input name="claimant_name" maxlength="100" required></label>
+    <label>Description <textarea name="description" maxlength="1000" required></textarea></label>
+    <label>Amount (£) <input name="amount" type="number" min="0.01" step="0.01" required></label>
+    <button type="submit">Submit claim</button>
+  </form>
+  <p id="message" role="alert"></p>
+
+  <h2>Claims</h2>
+  <table>
+    <thead>
+      <tr><th>ID</th><th>Policy</th><th>Claimant</th><th>Description</th><th>Amount</th><th>Created</th><th>Status</th></tr>
+    </thead>
+    <tbody id="claims"></tbody>
+  </table>
+
+  <script>
+    const STATUSES = ["Submitted", "In review", "Approved", "Rejected"];
+    const form = document.getElementById("claim-form");
+    const message = document.getElementById("message");
+    const tableBody = document.getElementById("claims");
+
+    // Send a request to the API and return the JSON reply.
+    async function callApi(method, url, body) {
+      const options = { method };
+      if (body) {
+        options.headers = { "Content-Type": "application/json" };
+        options.body = JSON.stringify(body);
+      }
+      const response = await fetch(url, options);
+      if (!response.ok) {
+        throw new Error(`Request failed (HTTP ${response.status})`);
+      }
+      return response.json();
+    }
+
+    // Run an action and show any error on the page.
+    async function run(action) {
+      message.textContent = "";
+      try {
+        await action();
+      } catch (error) {
+        message.textContent = error.message;
+      }
+    }
+
+    // Build the drop-down that changes a claim's status.
+    function statusSelect(claim) {
+      const select = document.createElement("select");
+      select.setAttribute("aria-label", `Status of claim ${claim.id}`);
+      for (const status of STATUSES) {
+        select.add(new Option(status, status));
+      }
+      select.value = claim.status;
+      select.addEventListener("change", () => run(async () => {
+        await callApi("PATCH", `/api/claims/${claim.id}`, { status: select.value });
+      }));
+      return select;
+    }
+
+    // Fetch all claims and redraw the table.
+    async function loadClaims() {
+      const claims = await callApi("GET", "/api/claims");
+      tableBody.replaceChildren();
+      for (const claim of claims) {
+        const row = tableBody.insertRow();
+        const values = [
+          claim.id,
+          claim.policy_number,
+          claim.claimant_name,
+          claim.description,
+          `£${claim.amount}`,
+          claim.created_at.slice(0, 10),
+        ];
+        for (const value of values) {
+          // textContent treats input as plain text, so it cannot inject HTML.
+          row.insertCell().textContent = value;
+        }
+        row.insertCell().append(statusSelect(claim));
+      }
+    }
+
+    form.addEventListener("submit", (event) => {
+      event.preventDefault(); // Stop the browser reloading the page.
+      run(async () => {
+        await callApi("POST", "/api/claims", Object.fromEntries(new FormData(form)));
+        form.reset();
+        await loadClaims();
+      });
+    });
+
+    run(loadClaims);
+  </script>
+</body>
+</html>
